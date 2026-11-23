@@ -45,3 +45,7 @@ Gratisplaner har kvoter og kan ændres. Supabase kan sætte inaktive gratisproje
 Opskriftsimport læser JSON-LD af typen `Recipe` fra offentligt tilgængelige sider. Sider, som blokerer automatiske forespørgsler, kræver login, mangler strukturerede data eller anvender andre formater, kan ikke nødvendigvis importeres. Mængder, enheder og fremgangsmåde er fortolkninger og skal altid kontrolleres inden gemning. Import fejler sikkert til manuel indtastning. Serverfunktionen afviser interne adresser og begrænser viderestillinger, størrelse og ventetid.
 
 Ugens ingredienser samles efter navn og enhed. Kg/g og l/dl/cl/ml omregnes; øvrige enheder holdes adskilt. Indtast mængder numerisk og brug ens navne for at samle dem. Ukendte mængder registreres som 0 og skal vurderes manuelt. Det, familien har hjemme, gælder kun den valgte uge. En afkrydset ingrediens bliver aktiv igen, hvis den manglende mængde stiger. Retter og opskrifter er fælles; sletning af en opskrift fjerner dens planlagte retter.
+
+## Inspiration
+
+De første inspirationsopskrifter ligger i `src/inspirationData.ts` med billeder i `public/inspiration`. Siden læser det fælles `InspirationRecipe`-format, så en ekstern opskriftskilde kan tilføjes senere. Når en ret tilføjes til madplanen, gemmes en kopi i familiens opskrifter, og ingredienserne indgår på samme måde i indkøbslisten. Eksemplerne og deres billeder ligger lokalt og kræver ingen ekstern opskriftstjeneste.
