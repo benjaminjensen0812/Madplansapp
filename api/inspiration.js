@@ -5,8 +5,22 @@ const ARLA_CATEGORY_URL = 'https://www.arla.dk/opskrifter/inspiration/aftensmad/
 const VALDEMARSRO_CATEGORY_URL = 'https://www.valdemarsro.dk/aftensmad/';
 const CACHE_MS = 15 * 60 * 1000;
 const cache = new Map();
+const pageCache = new Map();
 const BATCH_SIZE = 7;
 const BATCHES_PER_PAGE = 4;
+
+async function getCachedPage(url, hosts) {
+ const existing = pageCache.get(url);
+ if (existing?.pending) return existing.pending;
+ if (existing?.html && Date.now() < existing.until) return existing.html;
+ const pending = getPage(url, 0, hosts).then(html => {
+  pageCache.set(url, { html, until: Date.now() + CACHE_MS });
+  if (pageCache.size > 100) pageCache.delete(pageCache.keys().next().value);
+  return html;
+ }).finally(() => { if (pageCache.get(url)?.pending === pending) pageCache.delete(url); });
+ pageCache.set(url, { pending, until: Date.now() + CACHE_MS });
+ return pending;
+}
 
 /** Udvælg kun artikler, som kilden selv har placeret i kategorien aftensmad. */
 export function recipeLinksFromCategory(html) {
@@ -90,11 +104,11 @@ export function mixSourceRecipes(mummum, arla, valdemarsro, random = Math.random
 async function fetchSourceRecipes(source, batch) {
  const config = INSPIRATION_SOURCES[source];
  const listPage = source === 'arla' ? `${config.category}?page=${Math.floor(batch / BATCHES_PER_PAGE) + 1}` : config.category;
- const listing = await getPage(listPage, 0, config.hosts);
+ const listing = await getCachedPage(listPage, config.hosts);
  const links = recipeLinksFromSource(listing, source);
- const candidates = chooseLinks(links, batch, 7, source === 'arla' ? 13 : 29);
+ const candidates = chooseLinks(links, batch, 3, source === 'arla' ? 13 : 29);
  const found = await Promise.all(candidates.map(async link => {
-  try { return normalizeRecipe(recipeFromHtml(await getPage(link, 0, config.hosts)), link, config.name); } catch { return null; }
+  try { return normalizeRecipe(recipeFromHtml(await getCachedPage(link, config.hosts)), link, config.name); } catch { return null; }
  }));
  return found.filter(Boolean).slice(0, 2);
 }
@@ -102,17 +116,11 @@ async function fetchSourceRecipes(source, batch) {
 async function fetchMummumRecipes(batch) {
  const page = Math.floor(batch / BATCHES_PER_PAGE) + 1;
  const offset = (batch % BATCHES_PER_PAGE) * BATCH_SIZE;
- const listing = await getPage(`${CATEGORY_URL}?page=${page}`);
+ const listing = await getCachedPage(`${CATEGORY_URL}?page=${page}`, ['mummum.dk']);
  const links = recipeLinksFromCategory(listing).slice(offset, offset + 6);
- const recipes = [];
- // Begræns samtidige forespørgsler til kilden.
- for (let index = 0; index < links.length; index += 3) {
-  const found = await Promise.all(links.slice(index, index + 3).map(async source => {
-   try { return normalizeRecipe(recipeFromHtml(await getPage(source)), source); } catch { return null; }
-  }));
-  recipes.push(...found.filter(Boolean));
- }
- return recipes;
+ return (await Promise.all(links.map(async source => {
+  try { return normalizeRecipe(recipeFromHtml(await getCachedPage(source, ['mummum.dk'])), source); } catch { return null; }
+ }))).filter(Boolean);
 }
 
 export async function fetchInspiration(batch = 0) {
