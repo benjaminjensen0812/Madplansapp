@@ -48,4 +48,4 @@ Ugens ingredienser samles efter navn og enhed. Kg/g og l/dl/cl/ml omregnes; øvr
 
 ## Inspiration
 
-De første inspirationsopskrifter ligger i `src/inspirationData.ts` med billeder i `public/inspiration`. Siden læser det fælles `InspirationRecipe`-format, så en ekstern opskriftskilde kan tilføjes senere. Når en ret tilføjes til madplanen, gemmes en kopi i familiens opskrifter, og ingredienserne indgår på samme måde i indkøbslisten. Eksemplerne og deres billeder ligger lokalt og kræver ingen ekstern opskriftstjeneste.
+Inspirationssiden henter automatisk de seneste opskrifter fra Mummums offentlige feed via serverfunktionen `api/inspiration.js`. Opskrifterne vises med kildelink og billeder fra Mummum. Antal portioner og importerede ingredienser kan kontrolleres og rettes, før en ret tilføjes. Når retten tilføjes til madplanen, gemmes en kopi i familiens opskrifter og ingredienserne indgår i indkøbslisten. Kilden kan være midlertidigt utilgængelig eller ændre format. Siden viser desuden appens egne eksempler fra `src/inspirationData.ts` og `public/inspiration`. Den automatiske kilde kræver Vercels serverfunktioner; kør `npx vercel dev` for at teste den lokalt.

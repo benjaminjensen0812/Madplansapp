@@ -217,3 +217,11 @@ p { line-height: 1.55; color: var(--muted); }
  .recipe-actions select { font-size: 16px; }
  .recipe-actions select, .recipe-actions button, .import-row button { min-height: 44px; }
 }
+.inspiration-intro a, .detail-description a { color: #315b43; text-decoration: underline; text-underline-offset: 3px; }
+.more-inspiration { margin-top: 48px; }
+.feed-error { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.review-note { margin-top: 20px; padding: 12px 14px; background: #eef4ea; border-radius: 12px; color: #405c45; font-size: 13px; }
+.review-ingredients { display: grid; gap: 8px; }
+.review-row { display: grid; grid-template-columns: 70px 74px minmax(0,1fr); gap: 6px; }
+.review-row input { padding: 8px; font-size: 14px; }
+@media (max-width: 700px) { .review-row input { font-size: 16px; } }

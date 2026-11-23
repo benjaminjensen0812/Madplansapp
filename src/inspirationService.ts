@@ -11,10 +11,11 @@ type Store = {
 
 /** Gemmer én familiekopi og tilføjer derefter retten med den kopis portioner. */
 export async function addInspirationMeal(store: Store, family: string, recipe: InspirationRecipe, day: string): Promise<void> {
-  const id = await inspirationRecipeId(family, recipe.id);
+  const snapshot = recipe.source ? JSON.stringify([recipe.id, recipe.servings, recipe.ingredients]) : recipe.id;
+  const id = await inspirationRecipeId(family, snapshot);
   let existing = await store.findRecipe(id, family);
   if (!existing) {
-    const status = await store.createRecipe({ id, family_id: family, name: recipe.name, category: recipe.category, minutes: recipe.minutes, servings: recipe.servings, ingredients: recipe.ingredients.map(item => ({ ...item })), instructions: recipe.instructions, source: '' });
+    const status = await store.createRecipe({ id, family_id: family, name: recipe.name, category: recipe.category, minutes: recipe.minutes, servings: recipe.servings, ingredients: recipe.ingredients.map(item => ({ ...item })), instructions: recipe.instructions, source: recipe.source ?? '' });
     if (status === 'exists') {
       existing = await store.findRecipe(id, family);
       if (!existing) throw new Error('Opskriften kunne ikke findes');

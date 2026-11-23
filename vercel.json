@@ -1,1 +1,4 @@
-{"rewrites":[{"source":"/((?!api/).*)","destination":"/index.html"}]}
+{
+  "functions": { "api/inspiration.js": { "maxDuration": 30 } },
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+}

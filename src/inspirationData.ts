@@ -11,6 +11,10 @@ export type InspirationRecipe = {
   ingredients: Ingredient[];
   instructions: string;
   image: string;
+  source?: string;
+  sourceName?: string;
+  yieldText?: string;
+  needsPortions?: boolean;
 };
 
 export const inspirationRecipes: InspirationRecipe[] = [

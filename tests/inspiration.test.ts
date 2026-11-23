@@ -45,3 +45,28 @@ test('en fejl ved oprettelse tilføjer ikke en ret til madplanen', async () => {
   }, 'familie-a', inspirationRecipes[0], '2026-11-23'));
   assert.equal(added, false);
 });
+
+test('rettede importerede ingredienser gemmes med link til kilden', async () => {
+  let saved: any; let selected: any;
+  const recipe = { ...inspirationRecipes[0], id: 'mummum:https://mummum.dk/en-ret/', source: 'https://mummum.dk/en-ret/', servings: 3, ingredients: [{name:'pasta', amount:300, unit:'g'}] };
+  await addInspirationMeal({
+    findRecipe: async () => null,
+    createRecipe: async copy => { saved = copy; return 'created'; },
+    addMeal: async meal => { selected = meal; }
+  }, 'familie-a', recipe, '2026-11-25');
+  assert.equal(saved.source, recipe.source); assert.equal(saved.servings, 3); assert.equal(saved.ingredients[0].amount, 300);
+  assert.equal(selected.day, '2026-11-25'); assert.equal(selected.servings, 3);
+});
+
+test('forskellige rettelser af en import får hver sin opskriftskopi', async () => {
+  const copies: any[] = [];
+  const store = {
+    findRecipe: async (id: string) => copies.find(copy => copy.id === id) ?? null,
+    createRecipe: async (recipe: any) => { copies.push(recipe); return 'created' as const; },
+    addMeal: async () => {}
+  };
+  const recipe = { ...inspirationRecipes[0], id:'mummum:eksempel', source:'https://mummum.dk/eksempel/' };
+  await addInspirationMeal(store, 'familie-a', recipe, '2026-11-23');
+  await addInspirationMeal(store, 'familie-a', { ...recipe, servings: 2 }, '2026-11-24');
+  assert.equal(copies.length, 2); assert.notEqual(copies[0].id, copies[1].id);
+});

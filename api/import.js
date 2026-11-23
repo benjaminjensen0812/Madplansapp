@@ -8,7 +8,7 @@ function isPublic(address) {
  return net.isIP(address)===4 && a[0]!==0 && a[0]!==10 && a[0]!==127 && a[0]<224 && !(a[0]===100&&a[1]>=64&&a[1]<=127) && !(a[0]===169&&a[1]===254) && !(a[0]===172&&a[1]>=16&&a[1]<=31) && !(a[0]===192&&a[1]===168) && !(a[0]===192&&a[1]===0) && !(a[0]===198&&(a[1]===18||a[1]===19));
 }
 export function pinnedLookup(address) { return (_host, opts, cb) => opts.all ? cb(null, [address]) : cb(null, address.address, address.family); }
-async function getPage(raw, redirects=0) {
+export async function getPage(raw, redirects=0) {
  const url=new URL(raw); if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.port||net.isIP(url.hostname)) throw Error('Ugyldigt link');
  const addresses=await dns.lookup(url.hostname,{all:true, family:4}); if(!addresses.length||addresses.some(a=>!isPublic(a.address))) throw Error('Adressen kan ikke importeres');
  return new Promise((resolve,reject)=>{const req=(url.protocol==='https:'?https:http).get(url,{headers:{'User-Agent':'Madplan/1.0','Accept':'text/html'},family:4,autoSelectFamily:false,lookup:pinnedLookup(addresses[0]),timeout:8000},res=>{if(res.statusCode>=300&&res.statusCode<400&&res.headers.location){res.resume(); if(redirects>=3) return reject(Error('For mange viderestillinger'));return resolve(getPage(new URL(res.headers.location,url).href,redirects+1))} if(res.statusCode!==200){res.resume();return reject(Error('Hjemmesiden kunne ikke hentes'))} let data='';res.setEncoding('utf8');res.on('data',part=>{data+=part;if(data.length>1500000)req.destroy(Error('Siden er for stor'))});res.on('end',()=>resolve(data));});req.on('timeout',()=>req.destroy(Error('Hjemmesiden svarede ikke i tide')));req.on('error',reject)})
