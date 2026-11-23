@@ -42,7 +42,7 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
         previousBatch.current = batch;
         setExternal(fresh);
       })
-      .catch(error => { if (error.name !== 'AbortError') { setFeedError('Inspiration fra Mummum kunne ikke hentes lige nu.'); } })
+      .catch(error => { if (error.name !== 'AbortError') { setFeedError('Inspiration kunne ikke hentes lige nu.'); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [accessToken, retry, batch]);
@@ -101,7 +101,7 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
   }
   return <section className="inspiration-page" aria-label="Opskriftsinspiration">
     {feedback && !selected && <div className="message" role="status">{feedback}<button onClick={() => setFeedback('')} aria-label="Luk besked">×</button></div>}
-    <div className="inspiration-intro"><span className="section-kicker">Aftensmad fra Mummum</span><p>Inspirationen hentes automatisk fra <a href="https://mummum.dk/" target="_blank" rel="noreferrer">Mummum</a>.</p></div>
+    <div className="inspiration-intro"><span className="section-kicker">Aftensmad fra flere kilder</span><p>Tilfældige opskrifter fra <a href="https://mummum.dk/" target="_blank" rel="noreferrer">Mummum</a>, <a href="https://www.arla.dk/opskrifter/inspiration/aftensmad/" target="_blank" rel="noreferrer">Arla</a> og <a href="https://www.valdemarsro.dk/aftensmad/" target="_blank" rel="noreferrer">Valdemarsro</a>.</p></div>
     {loading && <p className="empty" role="status">Henter inspiration …</p>}
     {feedError && <div className="feed-error" role="status"><p>{feedError}</p><button onClick={() => setRetry(value => value + 1)}>Prøv igen</button></div>}
     {external.length > 0 && cards(external)}

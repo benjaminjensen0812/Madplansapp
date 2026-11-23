@@ -1,10 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import handler, { recipeLinksFromCategory, normalizeRecipe } from '../api/inspiration.js';
+import handler, { recipeLinksFromCategory, recipeLinksFromSource, normalizeRecipe, shuffleRecipes } from '../api/inspiration.js';
+import { getPage } from '../api/import.js';
 
 test('kun aftensmadsartikler fra Mummum medtages', () => {
  const html = `<article class="category-aftensmad"><a href="https://mummum.dk/pasta/">Pasta</a></article><article class="category-bagvaerk"><a href="https://mummum.dk/chokoladeboller/">Boller</a></article><article class="category-aftensmad"><a href="http://127.0.0.1/">Andet</a></article><article class="category-aftensmad"><a href="https://mummum.dk.evil.example/">Andet</a></article><article class="category-aftensmad"><a href="https://mummum.dk/pasta/">Samme</a></article>`;
  assert.deepEqual(recipeLinksFromCategory(html), ['https://mummum.dk/pasta/']);
+});
+
+test('Arla og Valdemarsro tillader kun deres egne opskriftslinks', () => {
+ const arla = `<a href="/opskrifter/pikant-kylling-i-fad/">Kylling</a><a href="https://evil.example/opskrifter/snyd/">Snyd</a><a href="/opskrifter/inspiration/kage/">Kategori</a>`;
+ assert.deepEqual(recipeLinksFromSource(arla, 'arla'), ['https://www.arla.dk/opskrifter/pikant-kylling-i-fad/']);
+ const valdemarsro = `<a href="/kylling-i-cremet-parmesan-og-hvidloegssauce/">Kylling</a><a href="https://evil.example/pasta/">Snyd</a><a href="/aftensmad/">Kategori</a>`;
+ assert.deepEqual(recipeLinksFromSource(valdemarsro, 'valdemarsro'), ['https://www.valdemarsro.dk/kylling-i-cremet-parmesan-og-hvidloegssauce/']);
+});
+
+test('opskriftens kilde bruges som stabilt id og kildeangivelse', () => {
+ const recipe = { name:'Pikant kylling', image:['https://images.arla.com/recipe.jpg'], recipeIngredient:['300 g kylling'], recipeYield:'4 personer', totalTime:'PT40M' };
+ const result = normalizeRecipe(recipe, 'https://www.arla.dk/opskrifter/pikant-kylling-i-fad/', 'Arla');
+ assert.equal(result.id, 'arla:https://www.arla.dk/opskrifter/pikant-kylling-i-fad/');
+ assert.equal(result.sourceName, 'Arla');
+ assert.equal(result.servings, 4);
+});
+
+test('opskrifter fra forskellige kilder kan blandes uden at ændre originalen', () => {
+ const recipes = [{ sourceName:'Mummum' }, { sourceName:'Arla' }, { sourceName:'Valdemarsro' }];
+ assert.deepEqual(shuffleRecipes(recipes, () => 0), [{ sourceName:'Arla' }, { sourceName:'Valdemarsro' }, { sourceName:'Mummum' }]);
+ assert.deepEqual(recipes.map(recipe => recipe.sourceName), ['Mummum', 'Arla', 'Valdemarsro']);
+});
+
+test('en inspirationskilde kan ikke viderestille hentningen til et fremmed domæne', async () => {
+ await assert.rejects(getPage('https://example.org/', 0, ['www.arla.dk']), /Ugyldigt link/);
 });
 
 test('stykker bliver ikke fejlfortolket som portioner', () => {

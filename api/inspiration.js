@@ -1,6 +1,8 @@
 import { getPage, recipeFromHtml, instruction } from './import.js';
 
 const CATEGORY_URL = 'https://mummum.dk/opskrifter/aftensmad/';
+const ARLA_CATEGORY_URL = 'https://www.arla.dk/opskrifter/inspiration/aftensmad/';
+const VALDEMARSRO_CATEGORY_URL = 'https://www.valdemarsro.dk/aftensmad/';
 const CACHE_MS = 15 * 60 * 1000;
 const cache = new Map();
 const BATCH_SIZE = 7;
@@ -21,7 +23,7 @@ export function recipeLinksFromCategory(html) {
  return links;
 }
 
-export function normalizeRecipe(recipe, source) {
+export function normalizeRecipe(recipe, source, sourceName = 'Mummum') {
  if (!recipe || typeof recipe.name !== 'string' || !Array.isArray(recipe.recipeIngredient) || !recipe.recipeIngredient.length) return null;
  const candidates = [recipe.image].flat().map(item => typeof item === 'string' ? item : item?.url).filter(Boolean);
  const image = candidates.find(candidate => { try { return new URL(candidate).protocol === 'https:'; } catch { return false; } });
@@ -30,20 +32,68 @@ export function normalizeRecipe(recipe, source) {
  const portions = yieldText.match(/^(\d+(?:[.,]\d+)?)\s*(?:personer?|portioner?)\b/i);
  const duration = String(recipe.totalTime || recipe.cookTime || recipe.prepTime || '').match(/^PT(?:(\d+)H)?(?:(\d+)M)?/i);
  return {
-  id: `mummum:${source}`, name: recipe.name,
+  id: `${sourceName.toLocaleLowerCase('da')}:${source}`, name: recipe.name,
   category: String([recipe.recipeCategory].flat().find(item => typeof item === 'string') || 'Opskrift'),
   minutes: duration ? Number(duration[1] || 0) * 60 + Number(duration[2] || 0) : 0,
   servings: portions ? Number(portions[1].replace(',', '.')) : null,
   yieldText, ingredientLines: recipe.recipeIngredient.filter(item => typeof item === 'string'),
-  instructions: instruction(recipe.recipeInstructions), image, source, sourceName: 'Mummum'
+  instructions: instruction(recipe.recipeInstructions), image, source, sourceName
  };
 }
 
-export async function fetchInspiration(batch = 0) {
+const INSPIRATION_SOURCES = {
+ arla: { name: 'Arla', category: ARLA_CATEGORY_URL, hosts: ['www.arla.dk', 'arla.dk'] },
+ valdemarsro: { name: 'Valdemarsro', category: VALDEMARSRO_CATEGORY_URL, hosts: ['www.valdemarsro.dk', 'valdemarsro.dk'] }
+};
+
+/** Find kun opskriftslinks fra den valgte kildes aftensmadssamling. */
+export function recipeLinksFromSource(html, source) {
+ const config = INSPIRATION_SOURCES[source];
+ if (!config) return [];
+ const links = [];
+ for (const [, raw] of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi)) {
+  try {
+   const url = new URL(raw.replace(/&amp;/g, '&').trim(), config.category);
+   const arlaRecipe = source === 'arla' && /^\/opskrifter\/[a-z0-9-]+\/?$/i.test(url.pathname);
+   const valdemarsroRecipe = source === 'valdemarsro' && /^\/[a-z0-9-]+\/?$/i.test(url.pathname) && !['/aftensmad/', '/opskrifter/', '/madplan/', '/indkoebsliste/', '/favoritter/'].includes(url.pathname.toLowerCase());
+   if (url.protocol === 'https:' && config.hosts.includes(url.hostname) && !url.username && !url.password && !url.port && (arlaRecipe || valdemarsroRecipe) && !links.includes(url.href)) links.push(url.href);
+  } catch { /* Spring ugyldige links over. */ }
+ }
+ return links;
+}
+
+function chooseLinks(links, batch, count, salt) {
+ if (!links.length) return [];
+ const start = (batch * count + salt) % links.length;
+ return Array.from({ length: Math.min(count, links.length) }, (_, i) => links[(start + i) % links.length]);
+}
+
+export function shuffleRecipes(recipes, random = Math.random) {
+ const shuffled = [...recipes];
+ for (let index = shuffled.length - 1; index > 0; index--) {
+  const other = Math.floor(random() * (index + 1));
+  [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
+ }
+ return shuffled;
+}
+
+async function fetchSourceRecipes(source, batch) {
+ const config = INSPIRATION_SOURCES[source];
+ const listPage = source === 'arla' ? `${config.category}?page=${Math.floor(batch / BATCHES_PER_PAGE) + 1}` : config.category;
+ const listing = await getPage(listPage, 0, config.hosts);
+ const links = recipeLinksFromSource(listing, source);
+ const candidates = chooseLinks(links, batch, 5, source === 'arla' ? 13 : 29);
+ const found = await Promise.all(candidates.map(async link => {
+  try { return normalizeRecipe(recipeFromHtml(await getPage(link, 0, config.hosts)), link, config.name); } catch { return null; }
+ }));
+ return found.filter(Boolean).slice(0, 1);
+}
+
+async function fetchMummumRecipes(batch) {
  const page = Math.floor(batch / BATCHES_PER_PAGE) + 1;
  const offset = (batch % BATCHES_PER_PAGE) * BATCH_SIZE;
  const listing = await getPage(`${CATEGORY_URL}?page=${page}`);
- const links = recipeLinksFromCategory(listing).slice(offset, offset + BATCH_SIZE);
+ const links = recipeLinksFromCategory(listing).slice(offset, offset + BATCH_SIZE - 2);
  const recipes = [];
  // Begræns samtidige forespørgsler til kilden.
  for (let index = 0; index < links.length; index += 3) {
@@ -52,8 +102,14 @@ export async function fetchInspiration(batch = 0) {
   }));
   recipes.push(...found.filter(Boolean));
  }
- if (!recipes.length) throw new Error('Ingen opskrifter kunne hentes');
  return recipes;
+}
+
+export async function fetchInspiration(batch = 0) {
+ const results = await Promise.allSettled([fetchMummumRecipes(batch), fetchSourceRecipes('arla', batch), fetchSourceRecipes('valdemarsro', batch)]);
+ const recipes = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+ if (!recipes.length) throw new Error('Ingen opskrifter kunne hentes');
+ return shuffleRecipes(recipes);
 }
 
 export default async function handler(req, res) {
@@ -75,6 +131,6 @@ export default async function handler(req, res) {
    cache.set(batch, cached);
   }
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.status(200).json({ recipes: cached.recipes, source: 'Mummum' });
+  return res.status(200).json({ recipes: cached.recipes, sources: ['Mummum', 'Arla', 'Valdemarsro'] });
  } catch { return res.status(503).json({ error: 'Inspiration kunne ikke hentes lige nu. Prøv igen senere.' }); }
 }
