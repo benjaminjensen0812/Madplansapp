@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import handler, { recipeLinksFromFeed, normalizeRecipe } from '../api/inspiration.js';
+import handler, { recipeLinksFromCategory, normalizeRecipe } from '../api/inspiration.js';
 
-test('feed begrænses til opskriftslinks på Mummum', () => {
- const xml = '<rss><item><title>Madplan uge 10</title><link>https://mummum.dk/madplan/</link></item><item><title>Pasta</title><link>https://mummum.dk/pasta/</link></item><item><title>Andet</title><link>http://127.0.0.1/</link></item><item><title>Andet</title><link>https://mummum.dk.evil.example/</link></item><item><title>Samme</title><link>https://mummum.dk/pasta/</link></item></rss>';
- assert.deepEqual(recipeLinksFromFeed(xml), ['https://mummum.dk/pasta/']);
+test('kun aftensmadsartikler fra Mummum medtages', () => {
+ const html = `<article class="category-aftensmad"><a href="https://mummum.dk/pasta/">Pasta</a></article><article class="category-bagvaerk"><a href="https://mummum.dk/chokoladeboller/">Boller</a></article><article class="category-aftensmad"><a href="http://127.0.0.1/">Andet</a></article><article class="category-aftensmad"><a href="https://mummum.dk.evil.example/">Andet</a></article><article class="category-aftensmad"><a href="https://mummum.dk/pasta/">Samme</a></article>`;
+ assert.deepEqual(recipeLinksFromCategory(html), ['https://mummum.dk/pasta/']);
 });
 
 test('stykker bliver ikke fejlfortolket som portioner', () => {

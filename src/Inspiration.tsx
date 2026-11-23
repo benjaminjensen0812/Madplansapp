@@ -11,6 +11,7 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [batch, setBatch] = useState(0);
   const [day, setDay] = useState(week);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [portions, setPortions] = useState('');
@@ -24,7 +25,7 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setFeedError('');
-    fetch('/api/inspiration', { headers: { Authorization: `Bearer ${accessToken}` }, signal: controller.signal })
+    fetch(`/api/inspiration?batch=${batch}`,  { headers: { Authorization: `Bearer ${accessToken}` }, signal: controller.signal })
       .then(async response => { if (!response.ok) throw new Error('Inspiration kunne ikke hentes lige nu'); return response.json(); })
       .then(data => {
         if (!Array.isArray(data.recipes)) throw new Error('Ugyldigt svar');
@@ -34,10 +35,10 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
         }));
         setExternal(mapped);
       })
-      .catch(error => { if (error.name !== 'AbortError') { setExternal([]); setFeedError('Inspiration fra Mummum kunne ikke hentes lige nu.'); } })
+      .catch(error => { if (error.name !== 'AbortError') { setFeedError('Inspiration fra Mummum kunne ikke hentes lige nu.'); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [accessToken, retry]);
+  }, [accessToken, retry, batch]);
   useEffect(() => { setDay(week); }, [week]);
   useEffect(() => {
     if (!selected) return;
@@ -89,10 +90,11 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
   }
   return <section className="inspiration-page" aria-label="Opskriftsinspiration">
     {feedback && !selected && <div className="message" role="status">{feedback}<button onClick={() => setFeedback('')} aria-label="Luk besked">×</button></div>}
-    <div className="inspiration-intro"><span className="section-kicker">Nye opskrifter fra Mummum</span><p>Inspirationen hentes automatisk fra <a href="https://mummum.dk/" target="_blank" rel="noreferrer">Mummum</a>.</p></div>
+    <div className="inspiration-intro"><span className="section-kicker">Aftensmad fra Mummum</span><p>Inspirationen hentes automatisk fra <a href="https://mummum.dk/" target="_blank" rel="noreferrer">Mummum</a>.</p></div>
     {loading && <p className="empty" role="status">Henter inspiration …</p>}
     {feedError && <div className="feed-error" role="status"><p>{feedError}</p><button onClick={() => setRetry(value => value + 1)}>Prøv igen</button></div>}
-    {!loading && external.length > 0 && cards(external)}
+    {external.length > 0 && cards(external)}
+    {!feedError && <div className="inspiration-more"><button disabled={loading || batch >= 999} onClick={() => setBatch(value => value + 1)}>{loading ? 'Henter retter …' : 'Hent nye retter'}</button></div>}
     <div className="inspiration-intro more-inspiration"><span className="section-kicker">Flere idéer</span><p>Appens egne eksempler</p></div>
     {cards(inspirationRecipes)}
     {selected && <div className="overlay inspiration-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !adding) setSelected(null); }}>

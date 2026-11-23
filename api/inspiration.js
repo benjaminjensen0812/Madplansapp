@@ -1,17 +1,17 @@
 import { getPage, recipeFromHtml, instruction } from './import.js';
 
-const FEED_URL = 'https://mummum.dk/feed/';
+const CATEGORY_URL = 'https://mummum.dk/opskrifter/aftensmad/';
 const CACHE_MS = 15 * 60 * 1000;
-let cachedRecipes = null;
-let cachedUntil = 0;
+const cache = new Map();
+const BATCH_SIZE = 7;
+const BATCHES_PER_PAGE = 4;
 
-/** RSS-kilden er fast, og kun links på kildens eget domæne accepteres. */
-export function recipeLinksFromFeed(xml) {
+/** Udvælg kun artikler, som kilden selv har placeret i kategorien aftensmad. */
+export function recipeLinksFromCategory(html) {
  const links = [];
- for (const [, item] of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
-  const rawTitle = item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || '';
-  if (/madplan/i.test(rawTitle)) continue;
-  const raw = item.match(/<link>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*<\/link>/i)?.[1];
+ for (const [, attributes, body] of html.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article>/gi)) {
+  if (!/\bcategory-aftensmad(?=\s|[\"']|$)/i.test(attributes)) continue;
+  const raw = body.match(/<a\s+[^>]*href=["']([^"']+)["']/i)?.[1];
   if (!raw) continue;
   try {
    const url = new URL(raw.replace(/&amp;/g, '&').trim());
@@ -39,8 +39,11 @@ export function normalizeRecipe(recipe, source) {
  };
 }
 
-export async function fetchInspiration() {
- const links = recipeLinksFromFeed(await getPage(FEED_URL)).slice(0, 6);
+export async function fetchInspiration(batch = 0) {
+ const page = Math.floor(batch / BATCHES_PER_PAGE) + 1;
+ const offset = (batch % BATCHES_PER_PAGE) * BATCH_SIZE;
+ const listing = await getPage(`${CATEGORY_URL}?page=${page}`);
+ const links = recipeLinksFromCategory(listing).slice(offset, offset + BATCH_SIZE);
  const recipes = [];
  // Begræns samtidige forespørgsler til kilden.
  for (let index = 0; index < links.length; index += 3) {
@@ -61,8 +64,17 @@ export default async function handler(req, res) {
   if (!token || !base || !key) return res.status(401).json({ error: 'Log ind for at se inspiration' });
   const auth = await fetch(`${base}/auth/v1/user`, { headers: { apikey: key, authorization: `Bearer ${token}` } });
   if (!auth.ok) return res.status(401).json({ error: 'Log ind for at se inspiration' });
-  if (!cachedRecipes || Date.now() >= cachedUntil) { cachedRecipes = await fetchInspiration(); cachedUntil = Date.now() + CACHE_MS; }
+  const rawBatch = req.query?.batch ?? new URL(req.url || '/', 'https://app.invalid').searchParams.get('batch') ?? '0';
+  if (typeof rawBatch !== 'string' || !/^(0|[1-9]\d{0,2})$/.test(rawBatch)) return res.status(400).json({ error: 'Ugyldigt udvalg' });
+  const batch = Number(rawBatch);
+  let cached = cache.get(batch);
+  if (!cached || Date.now() >= cached.until) {
+   const recipes = await fetchInspiration(batch);
+   cached = { recipes, until: Date.now() + CACHE_MS };
+   if (cache.size >= 20) cache.delete(cache.keys().next().value);
+   cache.set(batch, cached);
+  }
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.status(200).json({ recipes: cachedRecipes, source: 'Mummum' });
+  return res.status(200).json({ recipes: cached.recipes, source: 'Mummum' });
  } catch { return res.status(503).json({ error: 'Inspiration kunne ikke hentes lige nu. Prøv igen senere.' }); }
 }

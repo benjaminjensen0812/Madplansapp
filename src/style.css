@@ -225,3 +225,5 @@ p { line-height: 1.55; color: var(--muted); }
 .review-row { display: grid; grid-template-columns: 70px 74px minmax(0,1fr); gap: 6px; }
 .review-row input { padding: 8px; font-size: 14px; }
 @media (max-width: 700px) { .review-row input { font-size: 16px; } }
+.inspiration-more { display: flex; justify-content: center; margin-top: 28px; }
+.inspiration-more button { min-height: 44px; color: #315b43; font-weight: 600; }
