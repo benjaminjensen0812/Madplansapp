@@ -16,4 +16,24 @@ export function calculateShopping(meals: Meal[], recipes: Recipe[]) {
  }
  return [...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'da'));
 }
-export function parseIngredient(line: string): Ingredient { const match = line.trim().match(/^(?:(\d+(?:[.,]\d+)?(?:\s+\d+\/\d+|\/\d+)?|[½¼¾])\s*)?(?:(kg|gram|g|dl|cl|ml|liter|l|stk\.?|spsk\.?|tsk\.?)\s+)?(.+)$/i); if (!match) return {name:line,amount:0,unit:''}; const raw=match[1] || '0'; let amount = Number(raw.replace(',','.')); if (raw === '½') amount=.5; else if(raw === '¼') amount=.25; else if(raw === '¾') amount=.75; else if(raw.includes('/')) { const parts=raw.split(/\s+/); const fraction=parts.pop()!.split('/').map(Number); amount=(Number(parts[0])||0)+fraction[0]/fraction[1]; } return {name:match[3].trim(),amount:Number.isFinite(amount)?amount:0,unit:(match[2]||'').replace(/\.$/,'')}; }
+export function scaleIngredients(ingredients: Ingredient[], previousServings: number, nextServings: number): Ingredient[] {
+ if (!Number.isFinite(previousServings) || !Number.isFinite(nextServings) || previousServings <= 0 || nextServings <= 0) return ingredients;
+ return ingredients.map(ingredient => ({ ...ingredient, amount: Number((ingredient.amount * nextServings / previousServings).toFixed(6)) }));
+}
+
+export function parseIngredient(line: string): Ingredient {
+ const text = line.trim();
+ const amountMatch = text.match(/^(?:(\d+(?:[.,]\d+)?)(?:\s*(\d+\s*\/\s*\d+|[½¼¾]))?|(\d+\s*\/\s*\d+|[½¼¾]))(?=\s|[a-zæøå]|$)/i);
+ if (!amountMatch) return { name: text, amount: 0, unit: '' };
+ const fraction = (value: string) => {
+  const glyphs: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75 };
+  if (glyphs[value] !== undefined) return glyphs[value];
+  const [numerator, denominator] = value.split('/').map(Number);
+  return denominator ? numerator / denominator : 0;
+ };
+ const whole = amountMatch[1] ? Number(amountMatch[1].replace(',', '.')) : 0;
+ const amount = whole + (amountMatch[2] ? fraction(amountMatch[2]) : amountMatch[3] ? fraction(amountMatch[3]) : 0);
+ const rest = text.slice(amountMatch[0].length).trim();
+ const unitMatch = rest.match(/^(kilogram|gram|liter|bundter|bundt|dåser|dåse|stykker|stykke|spsk|tsk|stk|kg|dl|cl|ml|g|l|fed)\.?(?=\s|$)\s*/i);
+ return { name: (unitMatch ? rest.slice(unitMatch[0].length) : rest).trim(), amount, unit: (unitMatch?.[1] || '').toLocaleLowerCase('da') };
+}
