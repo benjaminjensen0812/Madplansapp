@@ -11,6 +11,10 @@ create function public.join_family(code text) returns uuid language plpgsql secu
 create function public.family_info() returns table(name text, invite_code text) language sql security definer set search_path = public as $$ select f.name, f.invite_code from public.families f where f.id = public.my_family() $$;
 revoke all on function public.create_family(text), public.join_family(text), public.family_info() from public;
 grant execute on function public.create_family(text), public.join_family(text), public.family_info() to authenticated;
+-- Appens tabelrettigheder; RLS-politikkerne nedenfor begrænser stadig adgangen til familien.
+grant usage on schema public to authenticated;
+grant select on table public.members to authenticated;
+grant select, insert, update, delete on table public.recipes, public.meals, public.pantry, public.manual_items to authenticated;
 alter table public.families enable row level security;
 alter table public.members enable row level security;
 alter table public.recipes enable row level security;

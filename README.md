@@ -16,6 +16,8 @@ En dansk madplansapp med React, TypeScript og Supabase. Vercel bruges til hostin
 4. Opsæt en ekstern SMTP-udbyder under Authentication, hvis familiens adresser skal kunne modtage bekræftelses- og nulstillingsmails. Supabases indbyggede e-mailtjeneste sender kun til projektets teamadresser og er stærkt begrænset. Opsætning og eventuelle udgifter afhænger af den valgte udbyder. Deaktivér ikke e-mailbekræftelse som erstatning for korrekt opsætning i produktion.
 5. Første bruger opretter familien i appen. Under familienavnet vises en invitationskode, som kan deles sikkert med resten af familien. Hver person opretter sin egen bruger og indtaster koden. Koden giver adgang til alle familiens data; del den kun med personer, der skal være medlemmer.
 
+Hvis et eksisterende projekt viser `permission denied for table members`, kør `supabase/fix-authenticated-permissions.sql` i SQL Editor. Kør ikke hele `schema.sql` igen på en eksisterende database.
+
 Databasens Row Level Security begrænser opskrifter, retter og indkøbslister til brugerens familie. Koden og familiens navn kan kun hentes af familiens medlemmer. Realtime opdaterer visningen ved ændringer; en periodisk genindlæsning fanger også slettede poster og genopretter visningen efter forbindelsesafbrydelser.
 
 ## Lokal udvikling
