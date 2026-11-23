@@ -78,7 +78,6 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
     if (next === null) { setAllShown(true); return; }
     requestedBatches.current = [...requestedBatches.current, next];
     setAllShown(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     setBatch(next);
   }
   function updateIngredient(index: number, patch: Partial<Ingredient>) {

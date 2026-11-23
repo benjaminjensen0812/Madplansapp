@@ -36,6 +36,13 @@ test('hvert udvalg tager op til to opskrifter fra hver kilde', () => {
  assert.deepEqual(['Mummum', 'Arla', 'Valdemarsro'].map(name => mixed.filter(recipe => recipe.sourceName === name).length), [2, 2, 2]);
 });
 
+test('Mummum fylder ud til seks kort, hvis andre kilder ikke svarer', () => {
+ const mummum = Array.from({ length:6 }, (_, index) => ({ sourceName:'Mummum', id:`m-${index}` }));
+ const mixed = mixSourceRecipes(mummum, [], [], () => 0);
+ assert.equal(mixed.length, 6);
+ assert.ok(mixed.every(recipe => recipe.sourceName === 'Mummum'));
+});
+
 test('en inspirationskilde kan ikke viderestille hentningen til et fremmed domæne', async () => {
  await assert.rejects(getPage('https://example.org/', 0, ['www.arla.dk']), /Ugyldigt link/);
 });

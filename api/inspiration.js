@@ -78,11 +78,13 @@ export function shuffleRecipes(recipes, random = Math.random) {
 }
 
 export function mixSourceRecipes(mummum, arla, valdemarsro, random = Math.random) {
- return shuffleRecipes([
+ const balanced = [
   ...mummum.slice(0, 2),
   ...arla.slice(0, 2),
   ...valdemarsro.slice(0, 2)
- ], random);
+ ];
+ const fallback = [...arla.slice(2), ...valdemarsro.slice(2), ...mummum.slice(2)];
+ return shuffleRecipes([...balanced, ...fallback.slice(0, Math.max(0, 6 - balanced.length))], random);
 }
 
 async function fetchSourceRecipes(source, batch) {
@@ -101,7 +103,7 @@ async function fetchMummumRecipes(batch) {
  const page = Math.floor(batch / BATCHES_PER_PAGE) + 1;
  const offset = (batch % BATCHES_PER_PAGE) * BATCH_SIZE;
  const listing = await getPage(`${CATEGORY_URL}?page=${page}`);
- const links = recipeLinksFromCategory(listing).slice(offset, offset + 2);
+ const links = recipeLinksFromCategory(listing).slice(offset, offset + 6);
  const recipes = [];
  // Begræns samtidige forespørgsler til kilden.
  for (let index = 0; index < links.length; index += 3) {
