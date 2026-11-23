@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { addDays, monday, calculateShopping, parseIngredient } from '../src/model.ts';
+import type { Meal, Recipe } from '../src/model.ts';
+const recipe: Recipe = {id:'r',family_id:'f',name:'Kylling',category:'',minutes:30,servings:4,ingredients:[{name:'Kylling',amount:900,unit:'g'}],instructions:'',source:''};
+const meal: Meal = {id:'m',family_id:'f',recipe_id:'r',day:'2026-11-23',servings:4};
+test('ugens datoer går fra mandag til søndag',()=>{assert.equal(monday(new Date('2026-11-22T12:00:00')),'2026-11-16');assert.equal(addDays('2026-11-16',6),'2026-11-22')});
+test('900 g minus 500 g og portionsændring',()=>{let item=calculateShopping([meal],[recipe])[0];assert.equal(item.required,900);assert.equal(item.required-500,400);item=calculateShopping([{...meal,servings:2}],[recipe])[0];assert.equal(item.required,450);assert.equal(Math.max(0,item.required-500),0)});
+test('samler kompatible enheder, holder forskellige enheder adskilt',()=>{const second={...recipe,id:'r2',ingredients:[{name:'kylling',amount:.4,unit:'kg'},{name:'Kylling',amount:1,unit:'stk'}]};const result=calculateShopping([meal,{...meal,id:'m2',recipe_id:'r2'}],[recipe,second]);assert.equal(result.find(i=>i.unit==='g')?.required,1300);assert.equal(result.find(i=>i.unit==='stk')?.required,1)});
+test('import parser tal, decimaler og brøker',()=>{assert.deepEqual(parseIngredient('1,5 kg kartofler'),{amount:1.5,unit:'kg',name:'kartofler'});assert.deepEqual(parseIngredient('1 1/2 dl mælk'),{amount:1.5,unit:'dl',name:'mælk'});assert.deepEqual(parseIngredient('salt'),{amount:0,unit:'',name:'salt'})});
