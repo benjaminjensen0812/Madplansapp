@@ -12,7 +12,8 @@
   --glass: rgba(255, 255, 252, .72);
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; background: #f6f4ef; }
+html, body, #root { width: 100%; min-width: 320px; }
+body { margin: 0; min-width: 320px; overflow-x: clip; background: #f6f4ef; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, select { cursor: pointer; }
 button, input, select, textarea {
@@ -161,6 +162,7 @@ p { line-height: 1.55; color: var(--muted); }
  .recipe-grid { grid-template-columns: repeat(3,1fr); }
 }
 @media (max-width: 700px) {
+ .app { width: 100%; min-width: 0; overflow-x: clip; }
  .top { min-height: 0; padding: max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left)); gap: 12px; flex-wrap: wrap; }
  .brand { font-size: 25px; }
  .top nav { order: 3; width: 100%; justify-content: space-between; }
@@ -181,10 +183,10 @@ p { line-height: 1.55; color: var(--muted); }
  .filters select { min-width: 0; flex: 1; }
  .recipe-grid { grid-template-columns: 1fr 1fr; }
  .shopping { padding: 20px; }
- .shopping-row { grid-template-columns: 24px 1fr 100px; gap: 8px; }
+ .shopping-row { grid-template-columns: 24px minmax(0,1fr) minmax(76px,auto); gap: 8px; }
  .shopping-row label { grid-column: 2; }
- .missing { grid-column: 3; grid-row: 1 / span 2; }
- .shopping-row label input { width: 64px; }
+ .missing { grid-column: 3; grid-row: 1 / span 2; min-width: 0; font-size: 13px; }
+ .shopping-row label input { width: 56px; }
  .form-grid { grid-template-columns: 1fr 1fr; }
  .form-grid label:first-child { grid-column: 1 / -1; }
  .ingredient-row { grid-template-columns: 64px 72px minmax(0,1fr) 40px; }

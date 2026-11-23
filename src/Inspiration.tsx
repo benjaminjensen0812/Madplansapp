@@ -69,6 +69,10 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
     setFeedback(''); setDay(week); setIngredients(recipe.ingredients.map(item => ({ ...item })));
     setPortions(recipe.needsPortions ? '' : String(recipe.servings)); setSelected(recipe);
   }
+  function showMoreRecipes() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setBatch(value => randomBatch(value));
+  }
   function updateIngredient(index: number, patch: Partial<Ingredient>) {
     setIngredients(current => current.map((item, i) => i === index ? { ...item, ...patch } : item));
   }
@@ -101,7 +105,7 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
     {loading && <p className="empty" role="status">Henter inspiration …</p>}
     {feedError && <div className="feed-error" role="status"><p>{feedError}</p><button onClick={() => setRetry(value => value + 1)}>Prøv igen</button></div>}
     {external.length > 0 && cards(external)}
-    {!feedError && <div className="inspiration-more"><button disabled={loading} onClick={() => setBatch(value => randomBatch(value))}>{loading ? 'Henter retter …' : 'Hent nye retter'}</button></div>}
+    {!feedError && <div className="inspiration-more"><button disabled={loading} onClick={showMoreRecipes}>{loading ? 'Henter retter …' : 'Hent nye retter'}</button></div>}
     {selected && <div className="overlay inspiration-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !adding) setSelected(null); }}>
       <div className="dialog inspiration-dialog" role="dialog" aria-modal="true" aria-labelledby="inspiration-title">
         <div className="inspiration-detail-image"><img src={selected.image} alt="" referrerPolicy="no-referrer" /><button ref={closeRef} className="close-detail" aria-label="Luk opskrift" onClick={() => setSelected(null)} disabled={adding}>×</button></div>
