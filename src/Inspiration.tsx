@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { addDays, days, formatAmount, parseIngredient, type Ingredient } from './model';
 import { type InspirationRecipe } from './inspirationData';
-import { excludePrevious, randomBatch } from './randomInspiration';
+import { excludePrevious, randomBatch, randomUnseenBatch } from './randomInspiration';
 
 type Props = { week: string; accessToken: string; onAdd: (recipe: InspirationRecipe, day: string) => Promise<void> };
 type FeedRecipe = Omit<InspirationRecipe, 'ingredients' | 'servings' | 'description'> & { ingredientLines: string[]; servings: number | null };
@@ -13,6 +13,8 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
   const [feedError, setFeedError] = useState('');
   const [retry, setRetry] = useState(0);
   const [batch, setBatch] = useState(() => randomBatch(null));
+  const requestedBatches = useRef<number[]>([batch]);
+  const [allShown, setAllShown] = useState(false);
   const previousRecipes = useRef<InspirationRecipe[]>([]);
   const previousBatch = useRef<number | null>(null);
   const [day, setDay] = useState(week);
@@ -36,11 +38,13 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
           ...recipe, description: '', servings: recipe.servings ?? 0, needsPortions: !recipe.servings,
           ingredients: recipe.ingredientLines.map(line => parseIngredient(line))
         }));
-        const fresh = previousBatch.current === batch ? mapped : excludePrevious(mapped, previousRecipes.current);
+        const sameBatch = previousBatch.current === batch;
+        const fresh = sameBatch ? mapped : excludePrevious(mapped, previousRecipes.current);
         if (!fresh.length) throw new Error('Ingen nye retter i dette udvalg');
-        previousRecipes.current = fresh;
+        if (!sameBatch) previousRecipes.current = [...previousRecipes.current, ...fresh];
         previousBatch.current = batch;
-        setExternal(fresh);
+        const batchIds = new Set(mapped.map(recipe => recipe.id));
+        setExternal(current => sameBatch ? [...current.filter(recipe => !batchIds.has(recipe.id)), ...mapped] : [...current, ...fresh]);
       })
       .catch(error => { if (error.name !== 'AbortError') { setFeedError('Inspiration kunne ikke hentes lige nu.'); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -70,8 +74,12 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
     setPortions(recipe.needsPortions ? '' : String(recipe.servings)); setSelected(recipe);
   }
   function showMoreRecipes() {
+    const next = randomUnseenBatch(requestedBatches.current);
+    if (next === null) { setAllShown(true); return; }
+    requestedBatches.current = [...requestedBatches.current, next];
+    setAllShown(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    setBatch(value => randomBatch(value));
+    setBatch(next);
   }
   function updateIngredient(index: number, patch: Partial<Ingredient>) {
     setIngredients(current => current.map((item, i) => i === index ? { ...item, ...patch } : item));
@@ -102,10 +110,11 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
   return <section className="inspiration-page" aria-label="Opskriftsinspiration">
     {feedback && !selected && <div className="message" role="status">{feedback}<button onClick={() => setFeedback('')} aria-label="Luk besked">×</button></div>}
     <div className="inspiration-intro"><span className="section-kicker">Aftensmad fra flere kilder</span><p>Tilfældige opskrifter fra <a href="https://mummum.dk/" target="_blank" rel="noreferrer">Mummum</a>, <a href="https://www.arla.dk/opskrifter/inspiration/aftensmad/" target="_blank" rel="noreferrer">Arla</a> og <a href="https://www.valdemarsro.dk/aftensmad/" target="_blank" rel="noreferrer">Valdemarsro</a>.</p></div>
-    {loading && <p className="empty" role="status">Henter inspiration …</p>}
+    {loading && <p className="empty" role="status">{external.length ? 'Henter flere opskrifter …' : 'Henter inspiration …'}</p>}
     {feedError && <div className="feed-error" role="status"><p>{feedError}</p><button onClick={() => setRetry(value => value + 1)}>Prøv igen</button></div>}
     {external.length > 0 && cards(external)}
-    {!feedError && <div className="inspiration-more"><button disabled={loading} onClick={showMoreRecipes}>{loading ? 'Henter retter …' : 'Hent nye retter'}</button></div>}
+    {!feedError && !allShown && <div className="inspiration-more"><button disabled={loading} onClick={showMoreRecipes}>{loading ? 'Henter flere …' : 'Vis flere opskrifter'}</button></div>}
+    {allShown && <p className="empty" role="status">Du har set alle de tilgængelige udvalg.</p>}
     {selected && <div className="overlay inspiration-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !adding) setSelected(null); }}>
       <div className="dialog inspiration-dialog" role="dialog" aria-modal="true" aria-labelledby="inspiration-title">
         <div className="inspiration-detail-image"><img src={selected.image} alt="" referrerPolicy="no-referrer" /><button ref={closeRef} className="close-detail" aria-label="Luk opskrift" onClick={() => setSelected(null)} disabled={adding}>×</button></div>

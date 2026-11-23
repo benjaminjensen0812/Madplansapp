@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { excludePrevious, INSPIRATION_BATCHES, randomBatch } from '../src/randomInspiration.ts';
+import { excludePrevious, INSPIRATION_BATCHES, randomBatch, randomUnseenBatch } from '../src/randomInspiration.ts';
 
 test('første udvalg kan starte forskellige steder', () => {
  assert.equal(randomBatch(null, () => 0), 0);
@@ -18,4 +18,9 @@ test('nyt udvalg adskiller sig altid fra det forrige', () => {
 });
 test('retter fra forrige udvalg fjernes selv hvis kilden overlapper', () => {
  assert.deepEqual(excludePrevious([{id:'a'},{id:'b'}], [{id:'a'}]), [{id:'b'}]);
+});
+test('flere valg vælger aldrig et allerede vist batch', () => {
+ const seen = Array.from({ length: INSPIRATION_BATCHES - 1 }, (_, index) => index);
+ assert.equal(randomUnseenBatch(seen, () => 0), INSPIRATION_BATCHES - 1);
+ assert.equal(randomUnseenBatch([...seen, INSPIRATION_BATCHES - 1]), null);
 });

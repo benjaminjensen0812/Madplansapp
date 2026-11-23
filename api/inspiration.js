@@ -77,23 +77,31 @@ export function shuffleRecipes(recipes, random = Math.random) {
  return shuffled;
 }
 
+export function mixSourceRecipes(mummum, arla, valdemarsro, random = Math.random) {
+ return shuffleRecipes([
+  ...mummum.slice(0, 2),
+  ...arla.slice(0, 2),
+  ...valdemarsro.slice(0, 2)
+ ], random);
+}
+
 async function fetchSourceRecipes(source, batch) {
  const config = INSPIRATION_SOURCES[source];
  const listPage = source === 'arla' ? `${config.category}?page=${Math.floor(batch / BATCHES_PER_PAGE) + 1}` : config.category;
  const listing = await getPage(listPage, 0, config.hosts);
  const links = recipeLinksFromSource(listing, source);
- const candidates = chooseLinks(links, batch, 5, source === 'arla' ? 13 : 29);
+ const candidates = chooseLinks(links, batch, 7, source === 'arla' ? 13 : 29);
  const found = await Promise.all(candidates.map(async link => {
   try { return normalizeRecipe(recipeFromHtml(await getPage(link, 0, config.hosts)), link, config.name); } catch { return null; }
  }));
- return found.filter(Boolean).slice(0, 1);
+ return found.filter(Boolean).slice(0, 2);
 }
 
 async function fetchMummumRecipes(batch) {
  const page = Math.floor(batch / BATCHES_PER_PAGE) + 1;
  const offset = (batch % BATCHES_PER_PAGE) * BATCH_SIZE;
  const listing = await getPage(`${CATEGORY_URL}?page=${page}`);
- const links = recipeLinksFromCategory(listing).slice(offset, offset + BATCH_SIZE - 2);
+ const links = recipeLinksFromCategory(listing).slice(offset, offset + 2);
  const recipes = [];
  // Begræns samtidige forespørgsler til kilden.
  for (let index = 0; index < links.length; index += 3) {
@@ -107,7 +115,8 @@ async function fetchMummumRecipes(batch) {
 
 export async function fetchInspiration(batch = 0) {
  const results = await Promise.allSettled([fetchMummumRecipes(batch), fetchSourceRecipes('arla', batch), fetchSourceRecipes('valdemarsro', batch)]);
- const recipes = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+ const [mummum, arla, valdemarsro] = results.map(result => result.status === 'fulfilled' ? result.value : []);
+ const recipes = mixSourceRecipes(mummum, arla, valdemarsro);
  if (!recipes.length) throw new Error('Ingen opskrifter kunne hentes');
  return shuffleRecipes(recipes);
 }

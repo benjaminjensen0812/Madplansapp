@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import handler, { recipeLinksFromCategory, recipeLinksFromSource, normalizeRecipe, shuffleRecipes } from '../api/inspiration.js';
+import handler, { recipeLinksFromCategory, recipeLinksFromSource, normalizeRecipe, shuffleRecipes, mixSourceRecipes } from '../api/inspiration.js';
 import { getPage } from '../api/import.js';
 
 test('kun aftensmadsartikler fra Mummum medtages', () => {
@@ -27,6 +27,13 @@ test('opskrifter fra forskellige kilder kan blandes uden at ændre originalen', 
  const recipes = [{ sourceName:'Mummum' }, { sourceName:'Arla' }, { sourceName:'Valdemarsro' }];
  assert.deepEqual(shuffleRecipes(recipes, () => 0), [{ sourceName:'Arla' }, { sourceName:'Valdemarsro' }, { sourceName:'Mummum' }]);
  assert.deepEqual(recipes.map(recipe => recipe.sourceName), ['Mummum', 'Arla', 'Valdemarsro']);
+});
+
+test('hvert udvalg tager op til to opskrifter fra hver kilde', () => {
+ const recipes = (sourceName:string) => Array.from({ length:3 }, (_, index) => ({ sourceName, id:`${sourceName}-${index}` }));
+ const mixed = mixSourceRecipes(recipes('Mummum'), recipes('Arla'), recipes('Valdemarsro'), () => 0);
+ assert.equal(mixed.length, 6);
+ assert.deepEqual(['Mummum', 'Arla', 'Valdemarsro'].map(name => mixed.filter(recipe => recipe.sourceName === name).length), [2, 2, 2]);
 });
 
 test('en inspirationskilde kan ikke viderestille hentningen til et fremmed domæne', async () => {
