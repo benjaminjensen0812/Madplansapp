@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { addDays, days, formatAmount, parseIngredient, type Ingredient } from './model';
-import { inspirationRecipes, type InspirationRecipe } from './inspirationData';
+import { type InspirationRecipe } from './inspirationData';
+import { excludePrevious, randomBatch } from './randomInspiration';
 
 type Props = { week: string; accessToken: string; onAdd: (recipe: InspirationRecipe, day: string) => Promise<void> };
 type FeedRecipe = Omit<InspirationRecipe, 'ingredients' | 'servings' | 'description'> & { ingredientLines: string[]; servings: number | null };
@@ -11,7 +12,9 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [batch, setBatch] = useState(0);
+  const [batch, setBatch] = useState(() => randomBatch(null));
+  const previousRecipes = useRef<InspirationRecipe[]>([]);
+  const previousBatch = useRef<number | null>(null);
   const [day, setDay] = useState(week);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [portions, setPortions] = useState('');
@@ -33,7 +36,11 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
           ...recipe, description: '', servings: recipe.servings ?? 0, needsPortions: !recipe.servings,
           ingredients: recipe.ingredientLines.map(line => parseIngredient(line))
         }));
-        setExternal(mapped);
+        const fresh = previousBatch.current === batch ? mapped : excludePrevious(mapped, previousRecipes.current);
+        if (!fresh.length) throw new Error('Ingen nye retter i dette udvalg');
+        previousRecipes.current = fresh;
+        previousBatch.current = batch;
+        setExternal(fresh);
       })
       .catch(error => { if (error.name !== 'AbortError') { setFeedError('Inspiration fra Mummum kunne ikke hentes lige nu.'); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -94,9 +101,7 @@ export function Inspiration({ week, accessToken, onAdd }: Props) {
     {loading && <p className="empty" role="status">Henter inspiration …</p>}
     {feedError && <div className="feed-error" role="status"><p>{feedError}</p><button onClick={() => setRetry(value => value + 1)}>Prøv igen</button></div>}
     {external.length > 0 && cards(external)}
-    {!feedError && <div className="inspiration-more"><button disabled={loading || batch >= 999} onClick={() => setBatch(value => value + 1)}>{loading ? 'Henter retter …' : 'Hent nye retter'}</button></div>}
-    <div className="inspiration-intro more-inspiration"><span className="section-kicker">Flere idéer</span><p>Appens egne eksempler</p></div>
-    {cards(inspirationRecipes)}
+    {!feedError && <div className="inspiration-more"><button disabled={loading} onClick={() => setBatch(value => randomBatch(value))}>{loading ? 'Henter retter …' : 'Hent nye retter'}</button></div>}
     {selected && <div className="overlay inspiration-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !adding) setSelected(null); }}>
       <div className="dialog inspiration-dialog" role="dialog" aria-modal="true" aria-labelledby="inspiration-title">
         <div className="inspiration-detail-image"><img src={selected.image} alt="" referrerPolicy="no-referrer" /><button ref={closeRef} className="close-detail" aria-label="Luk opskrift" onClick={() => setSelected(null)} disabled={adding}>×</button></div>
