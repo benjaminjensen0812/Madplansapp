@@ -2,6 +2,7 @@ import dns from 'node:dns/promises';
 import https from 'node:https';
 import http from 'node:http';
 import net from 'node:net';
+import { recipeFromMicrodata } from '../lib/recipe-microdata.js';
 
 function isPublic(address) {
  const a = address.split('.').map(Number);
@@ -15,5 +16,13 @@ export async function getPage(raw, redirects=0, allowedHosts=null) {
 }
 export function findRecipe(value){if(!value||typeof value!=='object')return null;if(Array.isArray(value)){for(const v of value){const found=findRecipe(v);if(found)return found}return null}if([value['@type']].flat().some(t=>String(t).toLowerCase()==='recipe'))return value;return findRecipe(value['@graph']||value.mainEntity)}
 export function instruction(value){if(typeof value==='string')return value;if(Array.isArray(value))return value.map(instruction).filter(Boolean).join('\n');if(value&&typeof value==='object')return instruction(value.text||value.itemListElement||'');return ''}
-export function recipeFromHtml(html) { for(const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld(?:\+|&#(?:x2b|43);)json["'][^>]*>([\s\S]*?)<\/script>/gi)){try{const recipe=findRecipe(JSON.parse(match[1]));if(recipe)return recipe}catch{}} return null; }
+export function recipeFromHtml(html) {
+ for (const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld(?:\+|&#(?:x2b|43);)json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  try {
+   const recipe = findRecipe(JSON.parse(match[1]));
+   if (recipe) return recipe;
+  } catch { /* Prøv næste blok med strukturerede data. */ }
+ }
+ return recipeFromMicrodata(html);
+}
 export default async function handler(req,res){if(req.method!=='POST')return res.status(405).json({error:'Metoden understøttes ikke'});try{const token=(req.headers.authorization||'').replace(/^Bearer /,'');const base=process.env.VITE_SUPABASE_URL, key=process.env.VITE_SUPABASE_ANON_KEY;if(!token||!base||!key)return res.status(401).json({error:'Log ind for at importere'});const auth=await fetch(`${base}/auth/v1/user`,{headers:{apikey:key,authorization:`Bearer ${token}`}});if(!auth.ok)return res.status(401).json({error:'Log ind for at importere'});if(typeof req.body?.url!=='string'||req.body.url.length>2048)throw Error('Indtast et gyldigt link');const html=await getPage(req.body.url);const recipe=recipeFromHtml(html);if(!recipe)throw Error('Der blev ikke fundet en opskrift på siden');const duration=String(recipe.totalTime||recipe.cookTime||recipe.prepTime||'').match(/PT(?:(\d+)H)?(?:(\d+)M)?/i);const servings=parseFloat(String(Array.isArray(recipe.recipeYield)?recipe.recipeYield[0]:recipe.recipeYield||''));return res.status(200).json({name:String(recipe.name||''),category:String([recipe.recipeCategory].flat().filter(Boolean)[0]||''),minutes:duration?(Number(duration[1]||0)*60+Number(duration[2]||0)):0,servings:servings>0?servings:4,ingredientLines:Array.isArray(recipe.recipeIngredient)?recipe.recipeIngredient:[],instructions:instruction(recipe.recipeInstructions)});}catch(e){return res.status(400).json({error:e.message||'Importen lykkedes ikke'})}}

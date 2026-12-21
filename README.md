@@ -48,7 +48,7 @@ Gratisplaner har kvoter og kan ændres. Supabase kan sætte inaktive gratisproje
 
 ## Opskrifter og indkøb
 
-Opskriftsimport læser JSON-LD af typen `Recipe` fra offentligt tilgængelige sider. Sider, som blokerer automatiske forespørgsler, kræver login, mangler strukturerede data eller anvender andre formater, kan ikke nødvendigvis importeres. Mængder, enheder og fremgangsmåde er fortolkninger og skal altid kontrolleres inden gemning. Import fejler sikkert til manuel indtastning. Serverfunktionen afviser interne adresser og begrænser viderestillinger, størrelse og ventetid.
+Opskriftsimport læser strukturerede opskriftsdata fra offentligt tilgængelige sider. Den prøver først JSON-LD af typen `Recipe` og derefter Schema.org-mikrodata i HTML, som blandt andet bruges af Valdemarsro. Sider, som blokerer automatiske forespørgsler, kræver login, mangler strukturerede data eller anvender andre formater, kan ikke nødvendigvis importeres. Mængder, enheder og fremgangsmåde er fortolkninger og skal altid kontrolleres inden gemning. Hvis importen mislykkes, kan opskriften indtastes manuelt. Serverfunktionen afviser interne adresser og begrænser viderestillinger, størrelse og ventetid.
 
 Ugens ingredienser samles efter navn og enhed. Kg/g og l/dl/cl/ml omregnes; øvrige enheder holdes adskilt. Indtast mængder numerisk og brug ens navne for at samle dem. Ukendte mængder registreres som 0 og skal vurderes manuelt. Det, familien har hjemme, gælder kun den valgte uge. En afkrydset ingrediens bliver aktiv igen, hvis den manglende mængde stiger. Retter og opskrifter er fælles; sletning af en opskrift fjerner dens planlagte retter.
 
