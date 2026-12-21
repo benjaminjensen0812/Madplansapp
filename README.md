@@ -20,6 +20,10 @@ Ejeren kan skifte invitationskoden og familiekoden under familiens menu. Begge h
 
 Hvis et eksisterende projekt viser `permission denied for table members`, kør `supabase/fix-authenticated-permissions.sql` i SQL Editor. Kør ikke hele `schema.sql` igen på en eksisterende database.
 
+Hvis appen viser, at databasen mangler opdateringen til gæsteadgang (eller `column members.is_owner does not exist`), skal du køre `supabase/migrate-family-guest-access.sql` i det Supabase-projekt, som appen bruger. Genindlæs derefter madplanen.
+
+Hvis gæsteadgang allerede er migreret, og appen viser `function crypt(text, text) does not exist`, skal du køre `supabase/fix-family-pgcrypto.sql` i SQL Editor. Prøv derefter gæsteadgang igen. Rettelsen kræver ingen ny udgivelse på Vercel.
+
 Databasens Row Level Security begrænser opskrifter, retter og indkøbslister til brugerens familie. Familiekoden gemmes som hash og vises ikke igen efter ændring. Kun ejeren kan ændre koderne; koderne og familiens navn kan kun hentes af medlemmer. Realtime opdaterer visningen ved ændringer; en periodisk genindlæsning fanger også slettede poster og genopretter visningen efter forbindelsesafbrydelser.
 
 ## Lokal udvikling
