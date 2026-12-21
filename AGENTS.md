@@ -16,8 +16,9 @@ Appen skal gøre det nemt at planlægge ugens måltider, gemme opskrifter og hol
 
 ### Familie og adgang
 
-- Hvert familiemedlem skal have sit eget login.
+- Én ejer logger ind med sin konto; øvrige medlemmer får en anonym enhedssession med invitationskode og separat familiekode.
 - Familien skal have adgang til en fælles, privat familiegruppe.
+- Kun ejeren kan ændre invitationskoden og familiekoden; ændring lukker eksisterende gæsteadgange.
 - Madplan, opskrifter og indkøbsliste skal gemmes og synkroniseres mellem familiens enheder.
 - Familiens oplysninger må kun være tilgængelige for medlemmer af gruppen.
 
